@@ -1,3 +1,5 @@
 .env
 bin/
 planificador-api
+/servidor-pi
+/cmd/api/servidor
