@@ -31,16 +31,37 @@ reg() { echo "SET @i=$(id $2); CALL sp_registrar_entrenamiento_realizado('$1',@i
 falla "futuro"        "$(reg ana dir_futuro "TRUE,NULL,NULL,NULL,NULL")" "Todavía no puedes registrar un entrenamiento futuro"
 falla "no asignado"   "$(reg luis dir_viejo "TRUE,NULL,NULL,NULL,NULL")" "No tienes asignado ese entrenamiento"
 falla "esfuerzo 11"   "$(reg ana dir_viejo "TRUE,NULL,NULL,11,NULL")" "El esfuerzo va de 1 a 10"
-falla "duración 0"    "$(reg ana dir_viejo "TRUE,NULL,0,NULL,NULL")" "La duración debe ser mayor que cero"
+falla "0 km"          "$(reg ana dir_viejo "TRUE,NULL,0,NULL,NULL")" "Los kilómetros deben ser mayores que cero"
+falla "km negativos"  "$(reg ana dir_viejo "TRUE,NULL,-3,NULL,NULL")" "Los kilómetros deben ser mayores que cero"
+falla "menos de medio metro" "$(reg ana dir_viejo "TRUE,NULL,0.0004,NULL,NULL")" "Los kilómetros deben ser mayores que cero"
+falla "demasiados km" "$(reg ana dir_viejo "TRUE,NULL,1000,NULL,NULL")" "Algún número está fuera de rango"
+falla "km enormes"    "$(reg ana dir_viejo "TRUE,NULL,1e300,NULL,NULL")" "Algún número está fuera de rango"
+falla "no hecho con km" "$(reg ana dir_viejo "FALSE,NULL,5,NULL,NULL")" "Si no lo completaste, solo puedes añadir un comentario"
 falla "fecha futura"  "$(reg ana dir_viejo "TRUE,CURDATE() + INTERVAL 1 DAY,NULL,NULL,NULL")" "La fecha de realización no puede ser futura"
 falla "no hecho con esfuerzo" "$(reg ana dir_viejo "FALSE,NULL,NULL,5,NULL")" "Si no lo completaste, solo puedes añadir un comentario"
 falla "comentario enorme" "$(reg ana dir_viejo "TRUE,NULL,NULL,5,REPEAT('x',600)")" "Algún texto es demasiado largo"
-haz   "$(reg ana dir_viejo "TRUE,NULL,3600,7,'bien'"); $(reg ana gru_previo "TRUE,NULL,NULL,NULL,NULL"); $(reg luis gru_viejo "FALSE,NULL,NULL,NULL,'lesión'")"
+haz   "$(reg ana dir_viejo "TRUE,NULL,12.5,7,'bien'"); $(reg ana gru_previo "TRUE,NULL,NULL,NULL,NULL"); $(reg luis gru_viejo "FALSE,NULL,NULL,NULL,'lesión'")"
 falla "no se cambia"  "$(reg ana dir_viejo "TRUE,NULL,1,1,NULL")" "Ya has registrado este entrenamiento"
 ver() { echo "SET @i=$(id $1); CALL sp_ver_registros_entrenamiento('coach',@i)"; }
 HORA=$(sql "SELECT registrado_en FROM entrenamientos_realizados WHERE nombre_usuario='ana' LIMIT 1")
-igual "el entrenador lo ve" "SELECT 1; $(ver dir_viejo)" "1;ana|1|$(sql 'SELECT CURDATE() - INTERVAL 6 DAY')|3600|7|bien|$HORA"
+igual "el entrenador lo ve" "SELECT 1; $(ver dir_viejo)" "1;ana|1|$(sql 'SELECT CURDATE() - INTERVAL 6 DAY')|12.500|7|bien|$HORA"
 falla "otro no lo ve"  "SET @i=$(id dir_viejo); CALL sp_ver_registros_entrenamiento('luis',@i)" "El entrenamiento no existe o no es tuyo"
+
+# Kilómetros según la disciplina (luis se anota los suyos)
+haz "CALL sp_admin_crear_ejercicio('admin','sentadilla')"
+anotar() { haz "CALL sp_crear_entrenamiento('luis','$1',$FUTURO,'km_$1',NULL,'${2:-$BLOQUES}',@x); CALL sp_asignar_entrenamiento('luis',@x,NULL,'luis')"; envejecer "km_$1" 1; }
+for d in piraguismo carrera natacion bici_estatica; do anotar $d; done
+anotar gimnasio '[{"series":[{"ejercicio":"sentadilla","tipo_trabajo":"REPETICIONES","valor_trabajo":8}]}]'
+for d in bici_estatica gimnasio; do
+    falla "km en $d" "$(reg luis km_$d "TRUE,NULL,5,NULL,NULL")" "En esta disciplina no se registran kilómetros"
+    haz "$(reg luis km_$d "TRUE,NULL,NULL,6,NULL")"
+done
+for d in piraguismo carrera; do haz "$(reg luis km_$d "TRUE,NULL,10.25,NULL,NULL")"; done
+haz "$(reg luis km_natacion "TRUE,NULL,1.525,NULL,NULL")"
+igual "km guardados por disciplina" "SELECT e.titulo, r.distancia_km FROM entrenamientos_realizados r JOIN entrenamientos e ON e.id = r.entrenamiento_id WHERE e.titulo LIKE 'km\\_%' ORDER BY e.titulo" "km_bici_estatica|NULL;km_carrera|10.250;km_gimnasio|NULL;km_natacion|1.525;km_piraguismo|10.250"
+CAL=$($MYSQL -B "$DB" -e "CALL sp_ver_entrenamientos_asignados('luis','2000-01-01','2100-01-01')" 2>/dev/null)
+case $CAL in *duracion*) ko "calendario sin duración" "sin duracion" "$CAL";; *distancia_km*1.525*) ok;; *) ko "calendario con km" "1.525" "$CAL";; esac
+haz "DELETE FROM entrenamientos WHERE titulo LIKE 'km\\_%'"
 
 TODO=gru_previo,dir_viejo,gru_viejo,dir_hoy,gru_hoy
 tiene "punto de partida" ana "$TODO,dir_futuro,gru_futuro"

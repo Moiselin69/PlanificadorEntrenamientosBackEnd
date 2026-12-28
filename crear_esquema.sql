@@ -252,7 +252,7 @@ CREATE TABLE entrenamientos_realizados (
     nombre_usuario VARCHAR(32) NOT NULL,
     completado BOOLEAN NOT NULL,
     fecha_realizacion DATE NULL,           -- NULL si no se completó
-    duracion_segundos INT NULL,
+    distancia_km DECIMAL(6,3) NULL,        -- solo si la disciplina permite distancia
     esfuerzo TINYINT NULL,                 -- de 1 (muy suave) a 10 (máximo)
     comentario VARCHAR(500),
     registrado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -265,7 +265,7 @@ CREATE TABLE entrenamientos_realizados (
         FOREIGN KEY (nombre_usuario) REFERENCES usuarios(nombre_usuario)
         ON DELETE CASCADE
         ON UPDATE CASCADE,
-    CONSTRAINT chk_realizados_duracion CHECK (duracion_segundos > 0),
+    CONSTRAINT chk_realizados_distancia CHECK (distancia_km > 0),
     CONSTRAINT chk_realizados_esfuerzo CHECK (esfuerzo BETWEEN 1 AND 10),
     CONSTRAINT chk_realizados_fecha CHECK (completado = (fecha_realizacion IS NOT NULL))
 ) ENGINE=InnoDB;

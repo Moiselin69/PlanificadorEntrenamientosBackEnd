@@ -18,7 +18,7 @@ type EntrenamientoAsignado struct {
 	Grupos               json.RawMessage `json:"grupos"`
 	Completado           *bool           `json:"completado"`
 	FechaRealizacion     *string         `json:"fecha_realizacion"`
-	DuracionSegundos     *int64          `json:"duracion_segundos"`
+	DistanciaKm          *float64        `json:"distancia_km"`
 	Esfuerzo             *int64          `json:"esfuerzo"`
 	Comentario           *string         `json:"comentario"`
 }
@@ -46,7 +46,7 @@ func (h *Handler) VerEntrenamientosAsignados(c fiber.Ctx) error {
 				&grupos,
 				&a.Completado,
 				&a.FechaRealizacion,
-				&a.DuracionSegundos,
+				&a.DistanciaKm,
 				&a.Esfuerzo,
 				&a.Comentario,
 			); err != nil {
@@ -64,11 +64,11 @@ func (h *Handler) VerEntrenamientosAsignados(c fiber.Ctx) error {
 }
 
 type RegistrarRealizadoReq struct {
-	Completado       *bool   `json:"completado"`
-	FechaRealizacion *string `json:"fecha_realizacion"`
-	DuracionSegundos *int64  `json:"duracion_segundos"`
-	Esfuerzo         *int64  `json:"esfuerzo"`
-	Comentario       *string `json:"comentario"`
+	Completado       *bool    `json:"completado"`
+	FechaRealizacion *string  `json:"fecha_realizacion"`
+	DistanciaKm      *float64 `json:"distancia_km"`
+	Esfuerzo         *int64   `json:"esfuerzo"`
+	Comentario       *string  `json:"comentario"`
 }
 
 // RegistrarEntrenamientoRealizado llama a sp_registrar_entrenamiento_realizado
@@ -85,7 +85,7 @@ func (h *Handler) RegistrarEntrenamientoRealizado(c fiber.Ctx) error {
 
 	err = h.DB.Ejecutar(c.Context(),
 		"CALL sp_registrar_entrenamiento_realizado(?, ?, ?, ?, ?, ?, ?)",
-		usuarioSesion(c), id, in.Completado, in.FechaRealizacion, in.DuracionSegundos, in.Esfuerzo, in.Comentario,
+		usuarioSesion(c), id, in.Completado, in.FechaRealizacion, in.DistanciaKm, in.Esfuerzo, in.Comentario,
 	)
 	if err != nil {
 		return err
@@ -94,13 +94,13 @@ func (h *Handler) RegistrarEntrenamientoRealizado(c fiber.Ctx) error {
 }
 
 type RegistroEntrenamiento struct {
-	NombreUsuario    string  `json:"nombre_usuario"`
-	Completado       bool    `json:"completado"`
-	FechaRealizacion *string `json:"fecha_realizacion"`
-	DuracionSegundos *int64  `json:"duracion_segundos"`
-	Esfuerzo         *int64  `json:"esfuerzo"`
-	Comentario       *string `json:"comentario"`
-	RegistradoEn     string  `json:"registrado_en"`
+	NombreUsuario    string   `json:"nombre_usuario"`
+	Completado       bool     `json:"completado"`
+	FechaRealizacion *string  `json:"fecha_realizacion"`
+	DistanciaKm      *float64 `json:"distancia_km"`
+	Esfuerzo         *int64   `json:"esfuerzo"`
+	Comentario       *string  `json:"comentario"`
+	RegistradoEn     string   `json:"registrado_en"`
 }
 
 // VerRegistrosEntrenamiento llama a sp_ver_registros_entrenamiento
@@ -121,7 +121,7 @@ func (h *Handler) VerRegistrosEntrenamiento(c fiber.Ctx) error {
 				&reg.NombreUsuario,
 				&reg.Completado,
 				&reg.FechaRealizacion,
-				&reg.DuracionSegundos,
+				&reg.DistanciaKm,
 				&reg.Esfuerzo,
 				&reg.Comentario,
 				&reg.RegistradoEn,

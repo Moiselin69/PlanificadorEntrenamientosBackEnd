@@ -51,7 +51,7 @@ BEGIN
            ), JSON_ARRAY()) AS grupos,
            r.completado,        -- NULL si aún no lo ha registrado
            r.fecha_realizacion,
-           r.duracion_segundos,
+           r.distancia_km,
            r.esfuerzo,
            r.comentario
     FROM entrenamientos e

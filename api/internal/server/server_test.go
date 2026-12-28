@@ -578,36 +578,59 @@ func TestEntrenamientosPlantillasAsignacionesYCalendario(t *testing.T) {
 	rsCal := sqlmock.NewRows([]string{
 		"id", "fecha_programada", "disciplina", "titulo", "notas", "creado_por",
 		"asignado_directamente", "grupos", "completado", "fecha_realizacion",
-		"duracion_segundos", "esfuerzo", "comentario",
-	}).AddRow(int64(7), "2027-01-10", "gimnasio", "Pierna", nil, "ana", true, []byte(`[]`), nil, nil, nil, nil, nil)
+		"distancia_km", "esfuerzo", "comentario",
+	}).AddRow(int64(7), "2027-01-10", "gimnasio", "Pierna", nil, "ana", true, []byte(`[]`), nil, nil, nil, nil, nil).
+		AddRow(int64(8), "2027-01-11", "natacion", "Series", nil, "ana", true, []byte(`[]`), true, "2027-01-11", []byte("1.525"), nil, nil)
 	env.mock.ExpectQuery("CALL sp_ver_entrenamientos_asignados(?, ?, ?)").
 		WithArgs("ana", "2027-01-01", "2027-01-31").
 		WillReturnRows(rsCal)
 
 	resp, body = env.req(t, "GET", "/calendario?desde=2027-01-01&hasta=2027-01-31", tok, "")
 	assertStatus(t, resp, body, http.StatusOK)
-	if !strings.Contains(string(body), `"asignado_directamente":true`) {
+	if !strings.Contains(string(body), `"asignado_directamente":true`) ||
+		!strings.Contains(string(body), `"distancia_km":null`) ||
+		!strings.Contains(string(body), `"distancia_km":1.525`) ||
+		strings.Contains(string(body), "duracion") {
 		t.Fatalf("calendario inesperado: %s", string(body))
 	}
 
 	// Registrar entrenamiento realizado
 	env.mock.ExpectExec("CALL sp_registrar_entrenamiento_realizado(?, ?, ?, ?, ?, ?, ?)").
-		WithArgs("ana", int64(7), true, nil, int64(3600), int64(8), "Muy bien").
+		WithArgs("ana", int64(7), true, nil, 12.5, int64(8), "Muy bien").
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	resp, body = env.req(t, "POST", "/entrenamientos/7/registro", tok,
-		`{"completado":true,"duracion_segundos":3600,"esfuerzo":8,"comentario":"Muy bien"}`)
+		`{"completado":true,"distancia_km":12.5,"esfuerzo":8,"comentario":"Muy bien"}`)
 	assertStatus(t, resp, body, http.StatusCreated)
+
+	// Kilómetros en una disciplina sin distancia: 422 con el mensaje del procedimiento
+	env.mock.ExpectExec("CALL sp_registrar_entrenamiento_realizado(?, ?, ?, ?, ?, ?, ?)").
+		WithArgs("ana", int64(7), true, nil, 5.0, nil, nil).
+		WillReturnError(errSQL45000("En esta disciplina no se registran kilómetros"))
+	resp, body = env.req(t, "POST", "/entrenamientos/7/registro", tok, `{"completado":true,"distancia_km":5}`)
+	assertStatus(t, resp, body, http.StatusUnprocessableEntity)
+	assertErrorMsg(t, body, "En esta disciplina no se registran kilómetros")
+
+	// Un cliente antiguo que aún envíe la duración: se ignora y no llega a MySQL
+	env.mock.ExpectExec("CALL sp_registrar_entrenamiento_realizado(?, ?, ?, ?, ?, ?, ?)").
+		WithArgs("ana", int64(7), true, nil, nil, nil, nil).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	resp, body = env.req(t, "POST", "/entrenamientos/7/registro", tok, `{"completado":true,"duracion_segundos":3600}`)
+	assertStatus(t, resp, body, http.StatusCreated)
+
+	// Los kilómetros deben ser un número
+	resp, body = env.req(t, "POST", "/entrenamientos/7/registro", tok, `{"completado":true,"distancia_km":"12"}`)
+	assertStatus(t, resp, body, http.StatusBadRequest)
 
 	// Ver registros del entrenamiento
 	rsRegs := sqlmock.NewRows([]string{
-		"nombre_usuario", "completado", "fecha_realizacion", "duracion_segundos", "esfuerzo", "comentario", "registrado_en",
-	}).AddRow("ana", true, "2027-01-10", int64(3600), int64(8), "Muy bien", "2027-01-10 18:00:00")
+		"nombre_usuario", "completado", "fecha_realizacion", "distancia_km", "esfuerzo", "comentario", "registrado_en",
+	}).AddRow("ana", true, "2027-01-10", []byte("12.500"), int64(8), "Muy bien", "2027-01-10 18:00:00")
 	env.mock.ExpectQuery("CALL sp_ver_registros_entrenamiento(?, ?)").
 		WithArgs("ana", int64(7)).
 		WillReturnRows(rsRegs)
 	resp, body = env.req(t, "GET", "/entrenamientos/7/registros", tok, "")
 	assertStatus(t, resp, body, http.StatusOK)
-	if !strings.Contains(string(body), `"esfuerzo":8`) {
+	if !strings.Contains(string(body), `"distancia_km":12.5,"esfuerzo":8`) {
 		t.Fatalf("registros inesperados: %s", string(body))
 	}
 

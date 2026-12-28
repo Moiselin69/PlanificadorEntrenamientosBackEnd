@@ -320,7 +320,7 @@ type Asignado struct {
 	Grupos               json.RawMessage `json:"grupos"`
 	Completado           *bool           `json:"completado"`
 	FechaRealizacion     *string         `json:"fecha_realizacion"`
-	DuracionSegundos     *int64          `json:"duracion_segundos"`
+	DistanciaKm          *float64        `json:"distancia_km"`
 	Esfuerzo             *int64          `json:"esfuerzo"`
 	Comentario           *string         `json:"comentario"`
 }
@@ -334,7 +334,7 @@ func verAsignados(db *sql.DB) fiber.Handler {
 				var a Asignado
 				err := r.Scan(&a.ID, &a.FechaProgramada, &a.Disciplina, &a.Titulo, &a.Notas,
 					&a.CreadoPor, &a.AsignadoDirectamente, &a.Grupos, &a.Completado,
-					&a.FechaRealizacion, &a.DuracionSegundos, &a.Esfuerzo, &a.Comentario)
+					&a.FechaRealizacion, &a.DistanciaKm, &a.Esfuerzo, &a.Comentario)
 				lista = append(lista, a)
 				return err
 			})
@@ -795,7 +795,7 @@ Errores: `Indica un grupo o un usuario (solo uno)`, `El entrenamiento no existe 
 Lo asignado al usuario, directamente o por sus grupos, con lo que haya registrado: `id`,
 `fecha_programada`, `disciplina`, `titulo?`, `notas?`, `creado_por?` (NULL si su autor borró la
 cuenta), `asignado_directamente` (`bool`), `grupos` (lista JSON), `completado?` (NULL = aún no
-registrado), `fecha_realizacion?`, `duracion_segundos?`, `esfuerzo?`, `comentario?`.
+registrado), `fecha_realizacion?`, `distancia_km?`, `esfuerzo?`, `comentario?`.
 
 Errores: `Rango de fechas no válido`.
 
@@ -808,7 +808,7 @@ Errores: `Rango de fechas no válido`.
 | `p_entrenamiento_id` | `int64` | Sí | Programado para hoy o antes |
 | `p_completado` | `*bool` | Sí | Con `false` solo se admite el comentario |
 | `p_fecha_realizacion` | `*string` | No | `nil` = la programada. No puede ser futura |
-| `p_duracion_segundos` | `*int64` | No | Mayor que cero |
+| `p_distancia_km` | `*float64` | No | Kilómetros, de 0,001 a 999,999 (se redondea al metro). Solo si la disciplina tiene `permite_distancia` |
 | `p_esfuerzo` | `*int64` | No | De 1 a 10 |
 | `p_comentario` | `*string` | No | Máximo 500 |
 
@@ -816,7 +816,8 @@ Errores: `Rango de fechas no válido`.
 
 Errores: `Indica si completaste el entrenamiento`, `No tienes asignado ese entrenamiento`,
 `Todavía no puedes registrar un entrenamiento futuro`, `Ya has registrado este entrenamiento`,
-`La fecha de realización no puede ser futura`, `La duración debe ser mayor que cero`,
+`La fecha de realización no puede ser futura`, `Los kilómetros deben ser mayores que cero`,
+`En esta disciplina no se registran kilómetros`, `Algún número está fuera de rango`,
 `El esfuerzo va de 1 a 10`, `Si no lo completaste, solo puedes añadir un comentario`.
 
 #### `sp_ver_registros_entrenamiento`
@@ -828,7 +829,7 @@ Errores: `Indica si completaste el entrenamiento`, `No tienes asignado ese entre
 | `p_entrenamiento_id` | `int64` | Sí | |
 
 Lo que han registrado sus deportistas actuales: `nombre_usuario`, `completado` (`bool`),
-`fecha_realizacion?`, `duracion_segundos?`, `esfuerzo?`, `comentario?`, `registrado_en`.
+`fecha_realizacion?`, `distancia_km?`, `esfuerzo?`, `comentario?`, `registrado_en`.
 
 Errores: `El entrenamiento no existe o no es tuyo`.
 

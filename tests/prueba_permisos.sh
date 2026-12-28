@@ -23,6 +23,13 @@ haz "GRANT EXECUTE ON $DB.* TO $C"
 app haz "CALL sp_listar_disciplinas()"
 igual "retirado el permiso global" "SELECT COUNT(*) FROM mysql.db WHERE User='${DB}_app'" "0"
 igual "datos intactos" "SELECT COUNT(*) FROM entrenamientos" "1"
-(cd "$TMP" && $MYSQL < instalar.sql >/dev/null 2>&1) && ko "instalar sobre datos" "se detiene" "siguió" || ok
-igual "y no borra nada" "SELECT COUNT(*) FROM entrenamientos" "1"
+
+# Instalar de nuevo: base vacía y recién creada, con la misma cuenta y contraseña
+haz "CREATE TABLE sobrante (id INT)"
+(cd "$TMP" && $MYSQL < instalar.sql >/dev/null 2>&1) && ok || ko "instalar sobre datos" "sin error" "error"
+igual "borra los datos" "SELECT (SELECT COUNT(*) FROM usuarios), (SELECT COUNT(*) FROM entrenamientos)" "0|0"
+igual "y las tablas que ya no están en el esquema" "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$DB' AND table_name='sobrante'" "0"
+igual "vuelve a poner las disciplinas" "SELECT COUNT(*) FROM disciplinas" "5"
+usuarios ana
+app haz "CALL sp_listar_disciplinas()"
 terminar
